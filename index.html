@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GENZICT VPN — Adaptive Privacy & Censorship Circumvention</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --bg-elevated: #121826;
+      --bg-card: #171f30;
+      --bg-hover: #1e2940;
+      --border: #26324a;
+      --text: #eef2ff;
+      --text-muted: #94a3b8;
+      --accent: #00d4aa;
+      --accent-glow: rgba(0, 212, 170, 0.25);
+      --accent-2: #3b82f6;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --success: #10b981;
+      --radius: 14px;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --bg-elevated: #ffffff;
+      --bg-card: #ffffff;
+      --bg-hover: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #059669;
+      --accent-glow: rgba(5, 150, 105, 0.2);
+      --accent-2: #2563eb;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      overflow-x: hidden;
+      transition: background 0.25s, color 0.25s;
+    }
+
+    /* Layout */
+    .app-shell {
+      display: flex;
+      width: 100%;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: 250px;
+      background: var(--bg-elevated);
+      border-right: 1px solid var(--border);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 10px 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      color: #06121a;
+      font-weight: 800;
+      font-size: 16px;
+      box-shadow: 0 4px 14px var(--accent-glow);
+    }
+
+    .brand-title { font-size: 16px; font-weight: 700; letter-spacing: 0.4px; }
+    .brand-sub { font-size: 11px; color: var(--text-muted); }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 11px 14px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.18s;
+    }
+
+    .nav-btn:hover { background: var(--bg-hover); color: var(--text); }
+    .nav-btn.active {
+      background: linear-gradient(90deg, var(--accent-glow), transparent);
+      color: var(--accent);
+      font-weight: 600;
+      border-left: 3px solid var(--accent);
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar {
+      height: 62px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-elevated);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+    .dot.connected { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .dot.connecting { background: var(--warn); animation: pulse 1s infinite; }
+    .dot.disconnected { background: var(--danger); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.25); }
+    }
+
+    .content {
+      padding: 24px;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      flex: 1;
+    }
+
+    .view { display: none; animation: fadeIn 0.2s ease; }
+    .view.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .grid-2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      gap: 10px;
+    }
+    .card-title { font-size: 15px; font-weight: 600; }
+    .muted { color: var(--text-muted); font-size: 13px; }
+
+    /* Power Button Hero */
+    .hero-connect {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 28px 20px;
+      gap: 18px;
+    }
+
+    .power-ring {
+      position: relative;
+      width: 164px;
+      height: 164px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle, var(--bg-hover) 0%, var(--bg-elevated) 70%);
+      border: 3px solid var(--border);
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .power-ring.connected {
+      border-color: var(--accent);
+      box-shadow: 0 0 38px var(--accent-glow), inset 0 0 24px var(--accent-glow);
+    }
+    .power-ring.connecting {
+      border-color: var(--warn);
+      box-shadow: 0 0 28px rgba(245, 158, 11, 0.25);
+    }
+
+    .power-inner {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.15s;
+    }
+    .power-ring:active .power-inner { transform: scale(0.95); }
+
+    .power-label { font-size: 12px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; }
+
+    .hero-state { font-size: 22px; font-weight: 700; }
+    .hero-ip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--text-muted); }
+
+    /* Mode segmented control */
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+      width: 100%;
+    }
+    .seg-btn {
+      flex: 1;
+      padding: 9px 12px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .seg-btn.active {
+      background: var(--accent);
+      color: #06121a;
+    }
+
+    /* Stats & Chart */
+    .stat-box {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-val { font-size: 18px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+    .chart-wrap {
+      width: 100%;
+      height: 110px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      margin-top: 14px;
+    }
+
+    /* Inputs & Buttons */
+    .btn {
+      padding: 9px 15px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: 0.15s;
+    }
+    .btn:hover { background: var(--bg-hover); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #06121a;
+    }
+    .btn-primary:hover { filter: brightness(1.08); background: var(--accent); }
+    .btn-danger { color: var(--danger); border-color: rgba(239, 68, 68, 0.35); }
+
+    .input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    .input:focus, select:focus { border-color: var(--accent); }
+
+    /* Lists */
+    .list { display: flex; flex-direction: column; gap: 8px; }
+    .list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .list-item:hover { border-color: var(--accent-2); }
+    .list-item.selected { border-color: var(--accent); background: rgba(0, 212, 170, 0.08); }
+
+    .badge {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .badge.good { color: var(--success); border-color: rgba(16, 185, 129, 0.35); }
+    .badge.med { color: var(--warn); border-color: rgba(245, 158, 11, 0.35); }
+
+    .proto-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
+    .proto-card {
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .proto-card.selected { border-color: var(--accent); background: rgba(0, 212, 170, 0.08); }
+
+    /* Toggle Switch */
+    .switch { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; border-radius: 999px;
+      background: var(--border); cursor: pointer; transition: 0.2s;
+    }
+    .slider:before {
+      content: ""; position: absolute; width: 18px; height: 18px; left: 3px; bottom: 3px;
+      border-radius: 50%; background: #fff; transition: 0.2s;
+    }
+    .switch input:checked + .slider { background: var(--accent); }
+    .switch input:checked + .slider:before { transform: translateX(20px); }
+
+    /* Logs */
+    .log-console {
+      background: #070a10;
+      color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      height: 360px;
+      overflow-y: auto;
+    }
+    .log-line { margin-bottom: 4px; word-break: break-word; }
+    .log-INFO { color: #38bdf8; }
+    .log-OK { color: #34d399; }
+    .log-WARN { color: #fbbf24; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--bg-card);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: 0.2s;
+      z-index: 999;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Mobile nav */
+    .mobile-nav { display: none; }
+    @media (max-width: 860px) {
+      .sidebar { display: none; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .content { padding: 16px 16px 84px; }
+      .mobile-nav {
+        display: flex;
+        position: fixed;
+        bottom: 0; left: 0; right: 0;
+        background: var(--bg-elevated);
+        border-top: 1px solid var(--border);
+        z-index: 100;
+        justify-content: space-around;
+        padding: 6px 4px;
+      }
+      .mobile-nav button {
+        background: none; border: none; color: var(--text-muted);
+        font-size: 11px; padding: 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
+      }
+      .mobile-nav button.active { color: var(--accent); font-weight: 600; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">GZ</div>
+        <div>
+          <div class="brand-title">GENZICT VPN</div>
+          <div class="brand-sub">v1.0.0 • Open Core</div>
+        </div>
+      </div>
+
+      <button class="nav-btn active" data-view="home">🛡️ Dashboard</button>
+      <button class="nav-btn" data-view="locations">🌍 Locations & Protocols</button>
+      <button class="nav-btn" data-view="private">🔑 Private Servers</button>
+      <button class="nav-btn" data-view="rules">⚡ Smart Routing Rules</button>
+      <button class="nav-btn" data-view="logs">📜 Diagnostics & Logs</button>
+      <button class="nav-btn" data-view="settings">⚙️ Settings</button>
+
+      <div class="sidebar-footer">
+        <div><strong>Core:</strong> Radiance / Adaptive</div>
+        <div style="margin-top:4px;"><strong>License:</strong> GPL-3.0</div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <div class="main">
+      <header class="topbar">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <strong id="viewTitle">Dashboard</strong>
+          <span class="badge" id="modeBadge">Smart Routing</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="status-pill">
+            <span class="dot disconnected" id="topDot"></span>
+            <span id="topStatusText">Disconnected</span>
+          </div>
+          <button class="btn" id="themeQuickBtn" title="Toggle Dark/Light Theme">🌓</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- HOME VIEW -->
+        <section class="view active" id="view-home">
+          <div class="grid-2">
+            <div class="card hero-connect">
+              <div class="power-ring" id="powerBtn" role="button" tabindex="0" aria-label="Toggle VPN Connection">
+                <div class="power-inner">
+                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                    <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+                    <line x1="12" y1="2" x2="12" y2="12"></line>
+                  </svg>
+                  <span class="power-label" id="powerActionLabel">Connect</span>
+                </div>
+              </div>
+
+              <div>
+                <div class="hero-state" id="heroStateText">Unprotected</div>
+                <div class="hero-ip" id="heroIpText">Local Network • Direct ISP</div>
+              </div>
+
+              <div style="width:100%; max-width:340px;">
+                <div class="segmented">
+                  <button class="seg-btn active" id="modeSmartBtn">Smart Routing</button>
+                  <button class="seg-btn" id="modeFullBtn">Full Tunnel</button>
+                </div>
+                <p class="muted" id="modeDesc" style="margin-top:8px; font-size:12px;">
+                  Routes blocked & sensitive traffic via GENZICT VPN while keeping local sites direct.
+                </p>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:16px;">
+              <div class="card">
+                <div class="card-header">
+                  <span class="card-title">Active Route</span>
+                  <button class="btn" onclick="switchView('locations')">Change</button>
+                </div>
+                <div class="list-item" onclick="switchView('locations')">
+                  <div>
+                    <div style="font-weight:600;" id="activeServerLabel">🇳🇱 Amsterdam — Edge 01</div>
+                    <div class="muted" id="activeProtocolLabel">Protocol: Auto (AmneziaWG / WireGuard)</div>
+                  </div>
+                  <span class="badge good" id="activePingLabel">42 ms</span>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <span class="card-title">Encrypted Throughput</span>
+                  <span class="muted" id="sessionTimer">00:00:00</span>
+                </div>
+                <div class="grid-3">
+                  <div class="stat-box">
+                    <div class="stat-label">Download</div>
+                    <div class="stat-val" id="downSpeed">0.0 Mbps</div>
+                  </div>
+                  <div class="stat-box">
+                    <div class="stat-label">Upload</div>
+                    <div class="stat-val" id="upSpeed">0.0 Mbps</div>
+                  </div>
+                  <div class="stat-box">
+                    <div class="stat-label">Protected</div>
+                    <div class="stat-val" id="dataTotal">0.0 MB</div>
+                  </div>
+                </div>
+                <div class="chart-wrap">
+                  <svg id="sparklineSvg" width="100%" height="100%" viewBox="0 0 400 90" preserveAspectRatio="none"></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- LOCATIONS & PROTOCOLS VIEW -->
+        <section class="view" id="view-locations">
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Obfuscation & Transport Protocol</div>
+                <div class="muted">Select how GENZICT VPN circumvents deep packet inspection (DPI).</div>
+              </div>
+            </div>
+            <div class="proto-grid" id="protocolGrid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header" style="flex-wrap:wrap;">
+              <div>
+                <div class="card-title">VPN Exit Nodes</div>
+                <div class="muted">Choose a server location or let GENZICT pick the fastest route.</div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <input class="input" id="serverSearch" placeholder="Search country or city..." style="width:210px;" />
+                <button class="btn" id="pingAllBtn">📡 Test Latency</button>
+              </div>
+            </div>
+            <div class="list" id="serverList"></div>
+          </div>
+        </section>
+
+        <!-- PRIVATE SERVERS VIEW -->
+        <section class="view" id="view-private">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Add Private GENZICT Node</div>
+                  <div class="muted">Connect your own VPS running lantern-server-manager or WireGuard/VLESS.</div>
+                </div>
+              </div>
+              <form id="privateServerForm" style="display:flex; flex-direction:column; gap:12px;">
+                <input class="input" id="psName" placeholder="Node Label (e.g. My Nairobi Relay)" required />
+                <div style="display:grid; grid-template-columns: 2fr 1fr; gap:10px;">
+                  <input class="input" id="psHost" placeholder="Host / IP (e.g. 198.51.100.24)" required />
+                  <input class="input" id="psPort" type="number" value="443" min="1" max="65535" required />
+                </div>
+                <select id="psProto">
+                  <option value="Hysteria2">Hysteria2 (QUIC)</option>
+                  <option value="VLESS + Reality">VLESS + Reality</option>
+                  <option value="AmneziaWG">AmneziaWG</option>
+                  <option value="Shadowsocks">Shadowsocks</option>
+                </select>
+                <input class="input" id="psKey" placeholder="Access Token / Public Key (optional)" />
+                <button type="submit" class="btn btn-primary" style="justify-content:center;">+ Save & Add Node</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Saved Private Nodes</div>
+                <span class="badge" id="privateCountBadge">0 Nodes</span>
+              </div>
+              <div class="list" id="privateServerList"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SMART ROUTING RULES VIEW -->
+        <section class="view" id="view-rules">
+          <div class="card">
+            <div class="card-header" style="flex-wrap:wrap;">
+              <div>
+                <div class="card-title">Smart Routing & Split Tunneling</div>
+                <div class="muted">Override routing per domain when Smart Routing is active.</div>
+              </div>
+            </div>
+            <form id="ruleForm" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
+              <input class="input" id="ruleDomain" placeholder="Domain or wildcard (e.g. *.go.ke or github.com)" style="flex:2; min-width:220px;" required />
+              <select id="ruleAction" style="flex:1; min-width:150px;">
+                <option value="direct">Direct (Bypass VPN)</option>
+                <option value="tunnel">Force VPN Tunnel</option>
+              </select>
+              <button class="btn btn-primary" type="submit">Add Rule</button>
+            </form>
+            <div class="list" id="rulesList"></div>
+          </div>
+        </section>
+
+        <!-- LOGS VIEW -->
+        <section class="view" id="view-logs">
+          <div class="card">
+            <div class="card-header" style="flex-wrap:wrap;">
+              <div>
+                <div class="card-title">Core Engine Diagnostics</div>
+                <div class="muted">Simulated connection probes, protocol negotiation, and DNS events.</div>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button class="btn" id="exportLogsBtn">⬇️ Export .txt</button>
+                <button class="btn btn-danger" id="clearLogsBtn">Clear</button>
+              </div>
+            </div>
+            <div class="log-console" id="logConsole"></div>
+          </div>
+        </section>
+
+        <!-- SETTINGS VIEW -->
+        <section class="view" id="view-settings">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">GENZICT VPN Preferences</div>
+            </div>
+            <div class="list">
+              <div class="list-item" style="cursor:default;">
+                <div>
+                  <div style="font-weight:600;">Internet Kill Switch</div>
+                  <div class="muted">Block unencrypted traffic if the VPN tunnel drops unexpectedly.</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="optKillSwitch" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="list-item" style="cursor:default;">
+                <div>
+                  <div style="font-weight:600;">Auto-Connect on Launch</div>
+                  <div class="muted">Automatically establish protection when GENZICT VPN starts.</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="optAutoConnect" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="list-item" style="cursor:default;">
+                <div>
+                  <div style="font-weight:600;">Encrypted DNS Resolver</div>
+                  <div class="muted">Prevent ISP DNS snooping and domain hijacking.</div>
+                </div>
+                <select id="optDns" style="width:210px;">
+                  <option value="1.1.1.1">Cloudflare DoH (1.1.1.1)</option>
+                  <option value="9.9.9.9">Quad9 Secure (9.9.9.9)</option>
+                  <option value="8.8.8.8">Google Public DNS</option>
+                  <option value="system">System Default</option>
+                </select>
+              </div>
+
+              <div class="list-item" style="cursor:default;">
+                <div>
+                  <div style="font-weight:600;">Reset Application Data</div>
+                  <div class="muted">Clear saved private nodes, rules, and preferences.</div>
+                </div>
+                <button class="btn btn-danger" id="resetAppBtn">Reset All</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Nav -->
+  <nav class="mobile-nav">
+    <button class="active" data-view="home">🛡️<span>Home</span></button>
+    <button data-view="locations">🌍<span>Nodes</span></button>
+    <button data-view="private">🔑<span>Private</span></button>
+    <button data-view="rules">⚡<span>Rules</span></button>
+    <button data-view="logs">📜<span>Logs</span></button>
+    <button data-view="settings">⚙️<span>Settings</span></button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "genzict_vpn_state_v1";
+
+    const DEFAULT_SERVERS = [
+      { id: "auto", flag: "⚡", city: "Fastest Optimal Route", country: "Auto-Select", ip: "185.199.108.153", ping: 28, load: 18 },
+      { id: "za-jnb", flag: "🇿🇦", city: "Johannesburg", country: "South Africa", ip: "102.130.114.22", ping: 54, load: 24 },
+      { id: "nl-ams", flag: "🇳🇱", city: "Amsterdam", country: "Netherlands", ip: "185.220.101.44", ping: 42, load: 31 },
+      { id: "de-fra", flag: "🇩🇪", city: "Frankfurt", country: "Germany", ip: "194.36.144.89", ping: 47, load: 45 },
+      { id: "gb-lon", flag: "🇬🇧", city: "London", country: "United Kingdom", ip: "185.86.151.11", ping: 51, load: 39 },
+      { id: "us-nyc", flag: "🇺🇸", city: "New York", country: "United States", ip: "198.51.100.77", ping: 128, load: 52 },
+      { id: "sg-sin", flag: "🇸🇬", city: "Singapore", country: "Singapore", ip: "103.214.112.19", ping: 146, load: 29 },
+      { id: "jp-tyo", flag: "🇯🇵", city: "Tokyo", country: "Japan", ip: "172.104.98.61", ping: 174, load: 34 }
+    ];
+
+    const PROTOCOLS = [
+      { id: "auto", name: "Auto (Adaptive)", desc: "Probes & picks best anti-block transport" },
+      { id: "amneziawg", name: "AmneziaWG", desc: "Obfuscated WireGuard against DPI" },
+      { id: "hysteria2", name: "Hysteria2", desc: "QUIC-based high throughput on lossy links" },
+      { id: "vless", name: "VLESS + Reality", desc: "TLS fingerprint masquerading" },
+      { id: "wireguard", name: "WireGuard", desc: "Ultra-low overhead kernel/userspace" },
+      { id: "shadowsocks", name: "Shadowsocks", desc: "Lightweight AEAD encrypted proxy" }
+    ];
+
+    const DEFAULT_STATE = {
+      theme: "dark",
+      routingMode: "smart", // smart | full
+      selectedServerId: "nl-ams",
+      selectedProtocol: "auto",
+      killSwitch: true,
+      autoConnect: false,
+      dns: "1.1.1.1",
+      privateServers: [],
+      rules: [
+        { id: "r1", domain: "*.go.ke", action: "direct" },
+        { id: "r2", domain: "localhost", action: "direct" },
+        { id: "r3", domain: "github.com", action: "tunnel" }
+      ]
+    };
+
+    let state = loadState();
+    let connStatus = "disconnected"; // disconnected | connecting | connected
+    let connTimer = null;
+    let sessionSeconds = 0;
+    let totalMB = 0;
+    let speedHistory = Array(24).fill(0);
+    let logs = [];
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    function addLog(level, message) {
+      const now = new Date().toTimeString().slice(0, 8);
+      logs.push({ time: now, level, message });
+      if (logs.length > 200) logs.shift();
+      renderLogs();
+    }
+
+    function renderLogs() {
+      const el = document.getElementById("logConsole");
+      el.innerHTML = logs.map(l =>
+        `<div class="log-line"><span style="color:#64748b;">[${l.time}]</span> <span class="log-${l.level}">[${l.level}]</span> ${escapeHtml(l.message)}</div>`
+      ).join("");
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function getAllServers() {
+      return [...DEFAULT_SERVERS, ...state.privateServers];
+    }
+
+    function getActiveServer() {
+      return getAllServers().find(s => s.id === state.selectedServerId) || DEFAULT_SERVERS[0];
+    }
+
+    function switchView(viewId) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById("view-" + viewId).classList.add("active");
+
+      document.querySelectorAll("[data-view]").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.view === viewId);
+      });
+
+      const titles = {
+        home: "Dashboard",
+        locations: "Locations & Protocols",
+        private: "Private Servers",
+        rules: "Smart Routing Rules",
+        logs: "Diagnostics & Logs",
+        settings: "Settings"
+      };
+      document.getElementById("viewTitle").textContent = titles[viewId] || "GENZICT VPN";
+    }
+
+    document.querySelectorAll("[data-view]").forEach(btn => {
+      btn.addEventListener("click", () => switchView(btn.dataset.view));
+    });
+
+    // Connection Lifecycle
+    function toggleConnection() {
+      if (connStatus === "connecting") return;
+      if (connStatus === "disconnected") {
+        startConnect();
+      } else {
+        disconnect();
+      }
+    }
+
+    function startConnect() {
+      const srv = getActiveServer();
+      const proto = PROTOCOLS.find(p => p.id === state.selectedProtocol) || PROTOCOLS[0];
+      connStatus = "connecting";
+      updateConnectionUI();
+      addLog("INFO", `Starting GENZICT Core (${state.routingMode.toUpperCase()} mode)...`);
+      addLog("INFO", `Probing ${srv.city} (${srv.ip}) using ${proto.name}...`);
+
+      setTimeout(() => {
+        if (connStatus !== "connecting") return;
+        addLog("INFO", `DNS resolver set to ${state.dns}. Performing handshake...`);
+      }, 450);
+
+      setTimeout(() => {
+        if (connStatus !== "connecting") return;
+        connStatus = "connected";
+        sessionSeconds = 0;
+        addLog("OK", `Tunnel established -> ${srv.flag} ${srv.city} [${srv.ip}] via ${proto.name}`);
+        showToast(`Connected to ${srv.city}`);
+        updateConnectionUI();
+        startTelemetry();
+      }, 1150);
+    }
+
+    function disconnect() {
+      clearInterval(connTimer);
+      connTimer = null;
+      connStatus = "disconnected";
+      speedHistory = Array(24).fill(0);
+      document.getElementById("downSpeed").textContent = "0.0 Mbps";
+      document.getElementById("upSpeed").textContent = "0.0 Mbps";
+      document.getElementById("sessionTimer").textContent = "00:00:00";
+      renderSparkline();
+      updateConnectionUI();
+      addLog("WARN", "Tunnel closed. Traffic reverted to local ISP.");
+      showToast("Disconnected");
+    }
+
+    function startTelemetry() {
+      clearInterval(connTimer);
+      connTimer = setInterval(() => {
+        sessionSeconds++;
+        const hrs = String(Math.floor(sessionSeconds / 3600)).padStart(2, "0");
+        const mins = String(Math.floor((sessionSeconds % 3600) / 60)).padStart(2, "0");
+        const secs = String(sessionSeconds % 60).padStart(2, "0");
+        document.getElementById("sessionTimer").textContent = `${hrs}:${mins}:${secs}`;
+
+        const down = +(18 + Math.random() * 52).toFixed(1);
+        const up = +(6 + Math.random() * 19).toFixed(1);
+        totalMB += (down + up) / 8;
+
+        document.getElementById("downSpeed").textContent = `${down} Mbps`;
+        document.getElementById("upSpeed").textContent = `${up} Mbps`;
+        document.getElementById("dataTotal").textContent = `${totalMB.toFixed(1)} MB`;
+
+        speedHistory.push(down);
+        if (speedHistory.length > 24) speedHistory.shift();
+        renderSparkline();
+      }, 1000);
+    }
+
+    function renderSparkline() {
+      const svg = document.getElementById("sparklineSvg");
+      const maxVal = Math.max(80, ...speedHistory);
+      const pts = speedHistory.map((v, i) => {
+        const x = (i / (speedHistory.length - 1)) * 400;
+        const y = 84 - (v / maxVal) * 74;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+
+      const areaPts = `0,88 ${pts} 400,88`;
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="gzGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.4"/>
+            <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <polygon points="${areaPts}" fill="url(#gzGrad)"/>
+        <polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="${pts}" />
+      `;
+    }
+
+    function updateConnectionUI() {
+      const ring = document.getElementById("powerBtn");
+      const dot = document.getElementById("topDot");
+      const topText = document.getElementById("topStatusText");
+      const heroState = document.getElementById("heroStateText");
+      const heroIp = document.getElementById("heroIpText");
+      const actionLbl = document.getElementById("powerActionLabel");
+      const srv = getActiveServer();
+      const proto = PROTOCOLS.find(p => p.id === state.selectedProtocol) || PROTOCOLS[0];
+
+      ring.className = "power-ring " + connStatus;
+      dot.className = "dot " + connStatus;
+
+      if (connStatus === "connected") {
+        topText.textContent = "Protected";
+        heroState.textContent = "Encrypted & Protected";
+        heroIp.textContent = `Virtual IP: ${srv.ip} • ${srv.city}`;
+        actionLbl.textContent = "Disconnect";
+      } else if (connStatus === "connecting") {
+        topText.textContent = "Connecting...";
+        heroState.textContent = "Handshaking...";
+        heroIp.textContent = `Negotiating ${proto.name} tunnel`;
+        actionLbl.textContent = "Wait";
+      } else {
+        topText.textContent = "Disconnected";
+        heroState.textContent = "Unprotected";
+        heroIp.textContent = state.killSwitch ? "Kill Switch Armed • Ready" : "Local Network • Direct ISP";
+        actionLbl.textContent = "Connect";
+      }
+
+      document.getElementById("activeServerLabel").textContent = `${srv.flag} ${srv.city} — ${srv.country}`;
+      document.getElementById("activeProtocolLabel").textContent = `Protocol: ${proto.name}`;
+      const pingEl = document.getElementById("activePingLabel");
+      pingEl.textContent = `${srv.ping} ms`;
+      pingEl.className = "badge " + (srv.ping < 80 ? "good" : "med");
+    }
+
+    // Routing mode
+    function updateModeUI() {
+      const isSmart = state.routingMode === "smart";
+      document.getElementById("modeSmartBtn").classList.toggle("active", isSmart);
+      document.getElementById("modeFullBtn").classList.toggle("active", !isSmart);
+      document.getElementById("modeBadge").textContent = isSmart ? "Smart Routing" : "Full Tunnel";
+      document.getElementById("modeDesc").textContent = isSmart
+        ? "Routes blocked & sensitive traffic via GENZICT VPN while keeping local sites direct."
+        : "Encrypts 100% of device traffic across all apps and destinations.";
+    }
+
+    document.getElementById("modeSmartBtn").addEventListener("click", () => {
+      state.routingMode = "smart";
+      saveState();
+      updateModeUI();
+      addLog("INFO", "Routing policy changed to Smart Routing.");
+    });
+
+    document.getElementById("modeFullBtn").addEventListener("click", () => {
+      state.routingMode = "full";
+      saveState();
+      updateModeUI();
+      addLog("INFO", "Routing policy changed to Full Tunnel.");
+    });
+
+    // Protocols & Servers
+    function renderProtocols() {
+      const grid = document.getElementById("protocolGrid");
+      grid.innerHTML = PROTOCOLS.map(p => `
+        <div class="proto-card ${state.selectedProtocol === p.id ? "selected" : ""}" onclick="selectProtocol('${p.id}')">
+          <div style="font-weight:600; font-size:13px;">${escapeHtml(p.name)}</div>
+          <div class="muted" style="font-size:11px; margin-top:4px;">${escapeHtml(p.desc)}</div>
+        </div>
+      `).join("");
+    }
+
+    window.selectProtocol = function(id) {
+      state.selectedProtocol = id;
+      saveState();
+      renderProtocols();
+      updateConnectionUI();
+      addLog("INFO", `Selected transport protocol: ${id}`);
+      if (connStatus === "connected") {
+        showToast("Reconnecting with new protocol...");
+        disconnect();
+        setTimeout(startConnect, 250);
+      }
+    };
+
+    function renderServers() {
+      const q = document.getElementById("serverSearch").value.trim().toLowerCase();
+      const list = document.getElementById("serverList");
+      const items = getAllServers().filter(s =>
+        s.city.toLowerCase().includes(q) || s.country.toLowerCase().includes(q)
+      );
+
+      list.innerHTML = items.map(s => `
+        <div class="list-item ${state.selectedServerId === s.id ? "selected" : ""}" onclick="selectServer('${escapeHtml(s.id)}')">
+          <div>
+            <div style="font-weight:600;">${escapeHtml(s.flag)} ${escapeHtml(s.city)} <span class="muted">(${escapeHtml(s.country)})</span></div>
+            <div class="muted" style="font-size:12px;">IP: ${escapeHtml(s.ip)} • Load: ${s.load}%</div>
+          </div>
+          <span class="badge ${s.ping < 80 ? "good" : "med"}">${s.ping} ms</span>
+        </div>
+      `).join("");
+    }
+
+    window.selectServer = function(id) {
+      state.selectedServerId = id;
+      saveState();
+      renderServers();
+      updateConnectionUI();
+      const srv = getActiveServer();
+      addLog("INFO", `Exit node switched to ${srv.city} (${srv.ip})`);
+      if (connStatus === "connected") {
+        disconnect();
+        setTimeout(startConnect, 250);
+      } else {
+        showToast(`Selected ${srv.city}`);
+      }
+    };
+
+    document.getElementById("serverSearch").addEventListener("input", renderServers);
+    document.getElementById("pingAllBtn").addEventListener("click", () => {
+      DEFAULT_SERVERS.forEach(s => {
+        const delta = Math.floor(Math.random() * 14) - 7;
+        s.ping = Math.max(18, s.ping + delta);
+      });
+      renderServers();
+      updateConnectionUI();
+      addLog("INFO", "Latency probe completed across all global exit nodes.");
+      showToast("Latency updated");
+    });
+
+    // Private Servers
+    function renderPrivateServers() {
+      const list = document.getElementById("privateServerList");
+      document.getElementById("privateCountBadge").textContent = `${state.privateServers.length} Nodes`;
+      if (!state.privateServers.length) {
+        list.innerHTML = `<div class="muted" style="padding:14px; text-align:center;">No private nodes added yet.</div>`;
+        return;
+      }
+      list.innerHTML = state.privateServers.map(ps => `
+        <div class="list-item ${state.selectedServerId === ps.id ? "selected" : ""}">
+          <div onclick="selectServer('${escapeHtml(ps.id)}')" style="flex:1;">
+            <div style="font-weight:600;">🔑 ${escapeHtml(ps.city)}</div>
+            <div class="muted" style="font-size:12px;">${escapeHtml(ps.ip)}:${ps.port} • ${escapeHtml(ps.proto)}</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn" onclick="selectServer('${escapeHtml(ps.id)}')">Use</button>
+            <button class="btn btn-danger" onclick="deletePrivateServer('${escapeHtml(ps.id)}')">✕</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("privateServerForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const name = document.getElementById("psName").value.trim();
+      const host = document.getElementById("psHost").value.trim();
+      const port = Number(document.getElementById("psPort").value) || 443;
+      const proto = document.getElementById("psProto").value;
+      const id = "ps-" + Date.now();
+
+      state.privateServers.push({
+        id, flag: "🔒", city: name, country: "Private Node",
+        ip: host, port, proto, ping: 35, load: 5
+      });
+      saveState();
+      e.target.reset();
+      document.getElementById("psPort").value = "443";
+      renderPrivateServers();
+      renderServers();
+      addLog("OK", `Added private server "${name}" (${host}:${port} via ${proto})`);
+      showToast("Private node saved");
+    });
+
+    window.deletePrivateServer = function(id) {
+      state.privateServers = state.privateServers.filter(s => s.id !== id);
+      if (state.selectedServerId === id) state.selectedServerId = "nl-ams";
+      saveState();
+      renderPrivateServers();
+      renderServers();
+      updateConnectionUI();
+      showToast("Private node removed");
+    };
+
+    // Smart Rules
+    function renderRules() {
+      const list = document.getElementById("rulesList");
+      list.innerHTML = state.rules.map(r => `
+        <div class="list-item" style="cursor:default;">
+          <div>
+            <div style="font-weight:600; font-family:monospace;">${escapeHtml(r.domain)}</div>
+            <div class="muted" style="font-size:12px;">Policy: ${r.action === "direct" ? "Bypass VPN (Direct)" : "Force Encrypted Tunnel"}</div>
+          </div>
+          <button class="btn btn-danger" onclick="deleteRule('${escapeHtml(r.id)}')">Remove</button>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("ruleForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const domain = document.getElementById("ruleDomain").value.trim();
+      const action = document.getElementById("ruleAction").value;
+      state.rules.unshift({ id: "r-" + Date.now(), domain, action });
+      saveState();
+      e.target.reset();
+      renderRules();
+      addLog("INFO", `Added Smart Rule: ${domain} -> ${action.toUpperCase()}`);
+      showToast("Routing rule added");
+    });
+
+    window.deleteRule = function(id) {
+      state.rules = state.rules.filter(r => r.id !== id);
+      saveState();
+      renderRules();
+    };
+
+    // Logs & Export
+    document.getElementById("clearLogsBtn").addEventListener("click", () => {
+      logs = [];
+      renderLogs();
+      addLog("INFO", "Diagnostic log buffer cleared.");
+    });
+
+    document.getElementById("exportLogsBtn").addEventListener("click", () => {
+      const content = logs.map(l => `[${l.time}] [${l.level}] ${l.message}`).join("\n");
+      const blob = new Blob([content], { type: "text/plain" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "genzict-vpn-logs.txt";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    // Settings & Theme
+    function applyTheme() {
+      document.documentElement.setAttribute("data-theme", state.theme);
+    }
+
+    document.getElementById("themeQuickBtn").addEventListener("click", () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      saveState();
+      applyTheme();
+    });
+
+    document.getElementById("optKillSwitch").checked = state.killSwitch;
+    document.getElementById("optKillSwitch").addEventListener("change", e => {
+      state.killSwitch = e.target.checked;
+      saveState();
+      updateConnectionUI();
+      addLog("INFO", `Kill Switch ${state.killSwitch ? "enabled" : "disabled"}.`);
+    });
+
+    document.getElementById("optAutoConnect").checked = state.autoConnect;
+    document.getElementById("optAutoConnect").addEventListener("change", e => {
+      state.autoConnect = e.target.checked;
+      saveState();
+    });
+
+    document.getElementById("optDns").value = state.dns;
+    document.getElementById("optDns").addEventListener("change", e => {
+      state.dns = e.target.value;
+      saveState();
+      addLog("INFO", `Encrypted DNS updated to ${state.dns}.`);
+    });
+
+    document.getElementById("resetAppBtn").addEventListener("click", () => {
+      if (connStatus !== "disconnected") disconnect();
+      localStorage.removeItem(STORAGE_KEY);
+      state = loadState();
+      initUI();
+      showToast("Application reset to defaults");
+    });
+
+    // Power button events
+    const powerBtn = document.getElementById("powerBtn");
+    powerBtn.addEventListener("click", toggleConnection);
+    powerBtn.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleConnection(); }
+    });
+
+    function initUI() {
+      applyTheme();
+      updateModeUI();
+      renderProtocols();
+      renderServers();
+      renderPrivateServers();
+      renderRules();
+      renderSparkline();
+      updateConnectionUI();
+      document.getElementById("optKillSwitch").checked = state.killSwitch;
+      document.getElementById("optAutoConnect").checked = state.autoConnect;
+      document.getElementById("optDns").value = state.dns;
+    }
+
+    // Boot
+    initUI();
+    addLog("INFO", "GENZICT VPN Client initialized (v1.0.0).");
+    if (state.autoConnect) startConnect();
+  </script>
+</body>
+</html>
